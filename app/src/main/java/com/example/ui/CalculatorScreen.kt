@@ -267,7 +267,7 @@ fun CalculatorScreen(
                 // Rate buttons at the top
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     // Dólar Button card
                     val isUsdSelected = targetResultCurrency == CurrencyType.USD
@@ -293,7 +293,7 @@ fun CalculatorScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -309,10 +309,12 @@ fun CalculatorScreen(
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     text = viewModel.formatValue(usdToVes),
-                                    style = MaterialTheme.typography.titleLarge.copy(
+                                    style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Black,
                                         color = DarkAccent
-                                    )
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
@@ -350,7 +352,7 @@ fun CalculatorScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.Center,
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
@@ -366,10 +368,71 @@ fun CalculatorScreen(
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Text(
                                     text = viewModel.formatValue(eurToVes),
-                                    style = MaterialTheme.typography.titleLarge.copy(
+                                    style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Black,
                                         color = DarkAccent
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = "BS",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Normal,
+                                        color = DarkAccent.copy(alpha = 0.5f)
                                     )
+                                )
+                            }
+                        }
+                    }
+
+                    // USDT Button card
+                    val isUsdtSelected = targetResultCurrency == CurrencyType.USDT
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(72.dp)
+                            .testTag("rate_button_usdt"),
+                        onClick = {
+                            if (isUsdtSelected) viewModel.setTargetResultCurrency(CurrencyType.VES)
+                            else viewModel.setTargetResultCurrency(CurrencyType.USDT)
+                        },
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isUsdtSelected) UsdtPurpleBg else Color.White
+                        ),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = if (isUsdtSelected) UsdtPurpleBorder else UsdtPurpleBorder.copy(alpha = 0.15f)
+                        ),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = "USDT HOY",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isUsdtSelected) UsdtPurpleText else UsdtPurpleText.copy(alpha = 0.7f),
+                                    letterSpacing = (-0.2).sp
+                                )
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Row(verticalAlignment = Alignment.Bottom) {
+                                Text(
+                                    text = viewModel.formatValue(usdToVes),
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontWeight = FontWeight.Black,
+                                        color = DarkAccent
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))
                                 Text(
@@ -542,6 +605,7 @@ fun CalculatorScreen(
                                                                              CurrencyType.USD -> UsdRedBg
                                                                              CurrencyType.EUR -> EurBlueBg
                                                                              CurrencyType.VES -> VesGreenBg
+                                                                             CurrencyType.USDT -> UsdtPurpleBg
                                                                          },
                                                                          shape = RoundedCornerShape(3.dp)
                                                                      )
@@ -622,6 +686,7 @@ fun CalculatorScreen(
                                                                                                 CurrencyType.USD -> UsdRedBg
                                                                                                 CurrencyType.EUR -> EurBlueBg
                                                                                                 CurrencyType.VES -> VesGreenBg
+                                                                                                CurrencyType.USDT -> UsdtPurpleBg
                                                                                             }
                                                                                         )
                                                                                         .combinedClickable(
@@ -639,6 +704,7 @@ fun CalculatorScreen(
                                                                                                 CurrencyType.USD -> UsdRedText
                                                                                                 CurrencyType.EUR -> EurBlueText
                                                                                                 CurrencyType.VES -> VesGreenText
+                                                                                                CurrencyType.USDT -> UsdtPurpleText
                                                                                             }
                                                                                         )
                                                                                     )
@@ -673,7 +739,7 @@ fun CalculatorScreen(
                         val targetCurr = targetResultCurrency
                         val finalResVal = when (targetCurr) {
                             CurrencyType.VES -> instantResultVes
-                            CurrencyType.USD -> if (usdToVes > 0.0) instantResultVes / usdToVes else 0.0
+                            CurrencyType.USD, CurrencyType.USDT -> if (usdToVes > 0.0) instantResultVes / usdToVes else 0.0
                             CurrencyType.EUR -> if (eurToVes > 0.0) instantResultVes / eurToVes else 0.0
                         }
 
@@ -718,6 +784,7 @@ fun CalculatorScreen(
                                                 CurrencyType.USD -> UsdRedBg
                                                 CurrencyType.EUR -> EurBlueBg
                                                 CurrencyType.VES -> VesGreenBg
+                                                CurrencyType.USDT -> UsdtPurpleBg
                                             },
                                             shape = RoundedCornerShape(6.dp)
                                         )
@@ -792,7 +859,7 @@ fun CalculatorScreen(
                     )
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         CurrencyType.values().forEach { curType ->
                             val isSelected = defaultInputCurrency == curType
@@ -801,6 +868,7 @@ fun CalculatorScreen(
                                     CurrencyType.USD -> UsdRedBg
                                     CurrencyType.EUR -> EurBlueBg
                                     CurrencyType.VES -> VesGreenBg
+                                    CurrencyType.USDT -> UsdtPurpleBg
                                 }
                             } else {
                                 Color.White
@@ -809,11 +877,13 @@ fun CalculatorScreen(
                                 CurrencyType.USD -> UsdRedBorder
                                 CurrencyType.EUR -> EurBlueBorder
                                 CurrencyType.VES -> VesGreenBorder
+                                CurrencyType.USDT -> UsdtPurpleBorder
                             }
                             val chipTextColor = when (curType) {
                                 CurrencyType.USD -> UsdRedText
                                 CurrencyType.EUR -> EurBlueText
                                 CurrencyType.VES -> VesGreenText
+                                CurrencyType.USDT -> UsdtPurpleText
                             }
                             // Shadow is applied when selected to make it look "sombreada en todo momento"
                             val shadowElevation = if (isSelected) 4.dp else 0.dp
@@ -829,7 +899,7 @@ fun CalculatorScreen(
                                         color = chipBorderColor,
                                         shape = RoundedCornerShape(8.dp)
                                     )
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .padding(horizontal = 8.dp, vertical = 4.dp)
                                     .testTag("typing_currency_${curType.code}")
                             ) {
                                 Row(
@@ -1445,6 +1515,10 @@ fun CalculatorScreen(
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, color = EurBlueText)
                         )
                     }
+                    Text(
+                        text = "1 USDT = ${viewModel.formatValue(usdToVes)} Bs.",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold, color = UsdtPurpleText)
+                    )
                 }
             },
             confirmButton = {
