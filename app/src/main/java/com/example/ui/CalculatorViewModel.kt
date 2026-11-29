@@ -389,7 +389,7 @@ class CalculatorViewModel(application: Application, private val repository: Curr
         val targetCurr = _targetResultCurrency.value
         val finalResVal = when (targetCurr) {
             CurrencyType.VES -> finalVes
-            CurrencyType.USD -> if (_usdToVes.value > 0.0) finalVes / _usdToVes.value else 0.0
+            CurrencyType.USD, CurrencyType.USDT -> if (_usdToVes.value > 0.0) finalVes / _usdToVes.value else 0.0
             CurrencyType.EUR -> if (_eurToVes.value > 0.0) finalVes / _eurToVes.value else 0.0
         }
         val formattedResult = "${formatValue(finalResVal)} ${targetCurr.symbol}"
@@ -534,7 +534,7 @@ class CalculatorViewModel(application: Application, private val repository: Curr
                 is CalcToken.NumberToken -> {
                     val valueExpressed = token.parsedValue
                     val valueInVes = when (token.currency) {
-                        CurrencyType.USD -> valueExpressed * usdRate
+                        CurrencyType.USD, CurrencyType.USDT -> valueExpressed * usdRate
                         CurrencyType.EUR -> valueExpressed * eurRate
                         CurrencyType.VES -> valueExpressed
                     }
@@ -590,7 +590,7 @@ class CalculatorViewModel(application: Application, private val repository: Curr
     fun getTokenValueInVes(token: CalcToken.NumberToken): Double {
         val value = token.parsedValue
         return when (token.currency) {
-            CurrencyType.USD -> value * _usdToVes.value
+            CurrencyType.USD, CurrencyType.USDT -> value * _usdToVes.value
             CurrencyType.EUR -> value * _eurToVes.value
             CurrencyType.VES -> value
         }

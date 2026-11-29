@@ -3,7 +3,8 @@ package com.example.data
 enum class CurrencyType(val code: String, val symbol: String, val label: String) {
     USD("USD", "$", "USD (Dólar)"),
     EUR("EUR", "€", "EUR (Euro)"),
-    VES("VES", "Bs", "VES (Bolívar)")
+    VES("VES", "Bs", "VES (Bolívar)"),
+    USDT("USDT", "₮", "USDT (Tether)"),
 }
 
 sealed class CalcToken {

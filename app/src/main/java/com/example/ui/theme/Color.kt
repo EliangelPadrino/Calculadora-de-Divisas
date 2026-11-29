@@ -21,3 +21,7 @@ val EurBlueText = Color(0xFF1E52BE)
 val VesGreenBg = Color(0xFFECFDF5)
 val VesGreenBorder = Color(0xFF10B981)
 val VesGreenText = Color(0xFF047857)
+
+val UsdtPurpleBg = Color(0xFFF5F3FF)
+val UsdtPurpleBorder = Color(0xFF8B5CF6)
+val UsdtPurpleText = Color(0xFF6D28D9)
