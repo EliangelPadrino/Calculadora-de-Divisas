@@ -856,58 +856,66 @@ fun CalculatorScreen(
                     }
                 }
 
-                // (2) Keypad Layout (Expanded nicely)
-                Column(
+                // (2) Keypad Layout (iPhone / iOS Calculator Aesthetic)
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    color = IosKeypadBg,
+                    shape = RoundedCornerShape(24.dp)
                 ) {
-                    val unmatchedCount = activeTokens.count { (it as? CalcToken.OperatorToken)?.operator == "(" } - 
-                                         activeTokens.count { (it as? CalcToken.OperatorToken)?.operator == ")" }
-                    val parenthesisKey = if (unmatchedCount > 0) ")" else "("
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                    ) {
+                        val unmatchedCount = activeTokens.count { (it as? CalcToken.OperatorToken)?.operator == "(" } -
+                                             activeTokens.count { (it as? CalcToken.OperatorToken)?.operator == ")" }
+                        val parenthesisKey = if (unmatchedCount > 0) ")" else "("
 
-                    val keyRows = listOf(
-                        listOf("C", "⌫", "%", "÷"),
-                        listOf("7", "8", "9", "×"),
-                        listOf("4", "5", "6", "-"),
-                        listOf("1", "2", "3", "+"),
-                        listOf(parenthesisKey, "0", ",", "=")
-                    )
+                        val keyRows = listOf(
+                            listOf("C", "⌫", "%", "÷"),
+                            listOf("7", "8", "9", "×"),
+                            listOf("4", "5", "6", "-"),
+                            listOf("1", "2", "3", "+"),
+                            listOf(parenthesisKey, "0", ",", "=")
+                        )
 
-                    keyRows.forEach { rowKeys ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            rowKeys.forEach { key ->
-                                val flex = 1f
-                                KeypadButton(
-                                    key = key,
-                                    modifier = Modifier
-                                        .weight(flex)
-                                        .height(58.dp),
-                                    fontScale = fontScale,
-                                    onClick = {
-                                        when (key) {
-                                            "C" -> viewModel.onClearClicked()
-                                            "⌫" -> viewModel.onDeleteClicked()
-                                            "%" -> viewModel.onPercentClicked()
-                                            "÷" -> viewModel.onOperatorClicked("÷")
-                                            "×" -> viewModel.onOperatorClicked("×")
-                                            "-" -> viewModel.onOperatorClicked("-")
-                                            "+" -> viewModel.onOperatorClicked("+")
-                                            "=" -> viewModel.onEqualClicked()
-                                            ")" -> viewModel.onParenthesisClicked(")")
-                                            "(" -> viewModel.onParenthesisClicked("(")
-                                            else -> viewModel.onDigitClicked(key)
-                                        }
-                                    },
-                                    onLongClick = if (key == ")") {
-                                        { viewModel.onParenthesisClicked("(") }
-                                    } else null
-                                )
+                        keyRows.forEach { rowKeys ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                rowKeys.forEach { key ->
+                                    val flex = 1f
+                                    KeypadButton(
+                                        key = key,
+                                        modifier = Modifier
+                                            .weight(flex)
+                                            .height(58.dp),
+                                        fontScale = fontScale,
+                                        onClick = {
+                                            when (key) {
+                                                "C" -> viewModel.onClearClicked()
+                                                "⌫" -> viewModel.onDeleteClicked()
+                                                "%" -> viewModel.onPercentClicked()
+                                                "÷" -> viewModel.onOperatorClicked("÷")
+                                                "×" -> viewModel.onOperatorClicked("×")
+                                                "-" -> viewModel.onOperatorClicked("-")
+                                                "+" -> viewModel.onOperatorClicked("+")
+                                                "=" -> viewModel.onEqualClicked()
+                                                ")" -> viewModel.onParenthesisClicked(")")
+                                                "(" -> viewModel.onParenthesisClicked("(")
+                                                else -> viewModel.onDigitClicked(key)
+                                            }
+                                        },
+                                        onLongClick = if (key == ")") {
+                                            { viewModel.onParenthesisClicked("(") }
+                                        } else null
+                                    )
+                                }
                             }
                         }
                     }
@@ -1482,33 +1490,26 @@ fun KeypadButton(
     val isEqual = key == "="
 
     val containerColor = when {
-        isEqual -> Color(0xFF2563EB) // bg-blue-600
-        isOperator -> PrimaryBlue // bg-blue-500
-        isAction -> Color(0xFFF1F5F9) // bg-slate-100
-        else -> Color.White // bg-white
+        isEqual || isOperator -> IosOperatorBg
+        isAction -> IosActionBg
+        else -> IosNumberBg
     }
     val contentColor = when {
-        isEqual -> Color.White
-        isOperator -> Color.White
-        isAction -> DarkAccent
-        else -> DarkAccent
+        isAction -> Color.Black
+        else -> Color.White
     }
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(CircleShape)
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
             )
             .testTag("keypad_$key"),
         color = containerColor,
-        border = if (isAction || isEqual || isOperator) null else BorderStroke(
-            width = 1.dp,
-            color = DarkAccent.copy(alpha = 0.05f)
-        ),
-        shape = RoundedCornerShape(16.dp),
-        shadowElevation = if (isAction) 0.dp else if (isEqual) 3.dp else 1.dp
+        shape = CircleShape,
+        shadowElevation = 0.dp
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -1519,15 +1520,15 @@ fun KeypadButton(
                     imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Retroceder",
                     tint = contentColor,
-                    modifier = Modifier.size((20 * fontScale).dp)
+                    modifier = Modifier.size((22 * fontScale).dp)
                 )
             } else {
                 Text(
                     text = key,
                     color = contentColor,
-                    style = MaterialTheme.typography.titleMedium.copy(
-                        fontWeight = FontWeight.Bold,
-                        fontSize = if (isOperator || isEqual) (22 * fontScale).sp else (18 * fontScale).sp
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = if (isAction) FontWeight.SemiBold else FontWeight.Medium,
+                        fontSize = if (isOperator || isEqual) (26 * fontScale).sp else (22 * fontScale).sp
                     )
                 )
             }
