@@ -47,6 +47,14 @@ class CalculatorViewModel(application: Application, private val repository: Curr
     private val _fontScale = MutableStateFlow(1.0f)
     val fontScale: StateFlow<Float> = _fontScale.asStateFlow()
 
+    // Dark / Light theme state
+    private val _isDarkTheme = MutableStateFlow(false)
+    val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
+
+    fun toggleDarkTheme(enabled: Boolean = !_isDarkTheme.value) {
+        _isDarkTheme.value = enabled
+    }
+
     fun increaseFontScale() {
         if (_fontScale.value < 1.6f) {
             _fontScale.value = (_fontScale.value + 0.15f).coerceAtMost(1.6f)
