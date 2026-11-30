@@ -68,13 +68,19 @@ fun CalculatorScreen(
     val isOfflineSimulated by viewModel.isOfflineSimulated.collectAsStateWithLifecycle()
     val lastSyncTimestamp by viewModel.lastSyncTimestamp.collectAsStateWithLifecycle()
 
+    // Theme state
+    val isDarkTheme by viewModel.isDarkTheme.collectAsStateWithLifecycle()
+    val bgColor = MaterialTheme.colorScheme.background
+    val surfaceColor = MaterialTheme.colorScheme.surface
+    val textColor = MaterialTheme.colorScheme.onSurface
+
     // Dialog states
     var showMenuDialog by remember { mutableStateOf(false) }
     var selectedHistoryItem by remember { mutableStateOf<HistoryEntity?>(null) }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = IceBlueBg, // Pure clean light background
+        containerColor = bgColor, // Theme-aware background
         topBar = {
             Column(
                 modifier = Modifier
@@ -97,7 +103,7 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(surfaceColor)
                                 .testTag("menu_button")
                         ) {
                             Icon(
@@ -132,7 +138,7 @@ fun CalculatorScreen(
                                 Text(
                                     text = if (isOfflineSimulated) "Modo Offline Activo" else "Modo Online Activo",
                                     style = MaterialTheme.typography.labelSmall.copy(
-                                        color = DarkAccent.copy(alpha = 0.5f),
+                                        color = textColor.copy(alpha = 0.5f),
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 0.5.sp
                                     )
@@ -152,7 +158,7 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(surfaceColor)
                                 .testTag("font_decrease_button")
                         ) {
                             Text(
@@ -170,7 +176,7 @@ fun CalculatorScreen(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(surfaceColor)
                                 .testTag("font_increase_button")
                         ) {
                             Text(
@@ -184,11 +190,25 @@ fun CalculatorScreen(
                         }
 
                         IconButton(
+                            onClick = { viewModel.toggleDarkTheme() },
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(surfaceColor)
+                                .testTag("theme_toggle_button")
+                        ) {
+                            Text(
+                                text = if (isDarkTheme) "☀️" else "🌙",
+                                fontSize = 14.sp
+                            )
+                        }
+
+                        IconButton(
                             onClick = { viewModel.syncRates() },
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
-                                .background(Color.White)
+                                .background(surfaceColor)
                         ) {
                             if (isSyncing) {
                                 CircularProgressIndicator(
@@ -281,7 +301,7 @@ fun CalculatorScreen(
                             else viewModel.setTargetResultCurrency(CurrencyType.USD)
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isUsdSelected) UsdRedBg else Color.White
+                            containerColor = if (isUsdSelected) UsdRedBg else surfaceColor
                         ),
                         border = BorderStroke(
                             width = 1.dp,
@@ -311,7 +331,7 @@ fun CalculatorScreen(
                                     text = viewModel.formatValue(usdToVes),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Black,
-                                        color = DarkAccent
+                                        color = if (isUsdSelected) DarkAccent else textColor
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -321,7 +341,7 @@ fun CalculatorScreen(
                                     text = "BS",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Normal,
-                                        color = DarkAccent.copy(alpha = 0.5f)
+                                        color = (if (isUsdSelected) DarkAccent else textColor).copy(alpha = 0.5f)
                                     )
                                 )
                             }
@@ -340,7 +360,7 @@ fun CalculatorScreen(
                             else viewModel.setTargetResultCurrency(CurrencyType.EUR)
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isEurSelected) EurBlueBg else Color.White
+                            containerColor = if (isEurSelected) EurBlueBg else surfaceColor
                         ),
                         border = BorderStroke(
                             width = 1.dp,
@@ -370,7 +390,7 @@ fun CalculatorScreen(
                                     text = viewModel.formatValue(eurToVes),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Black,
-                                        color = DarkAccent
+                                        color = if (isEurSelected) DarkAccent else textColor
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -380,7 +400,7 @@ fun CalculatorScreen(
                                     text = "BS",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Normal,
-                                        color = DarkAccent.copy(alpha = 0.5f)
+                                        color = (if (isEurSelected) DarkAccent else textColor).copy(alpha = 0.5f)
                                     )
                                 )
                             }
@@ -399,7 +419,7 @@ fun CalculatorScreen(
                             else viewModel.setTargetResultCurrency(CurrencyType.USDT)
                         },
                         colors = CardDefaults.cardColors(
-                            containerColor = if (isUsdtSelected) UsdtPurpleBg else Color.White
+                            containerColor = if (isUsdtSelected) UsdtPurpleBg else surfaceColor
                         ),
                         border = BorderStroke(
                             width = 1.dp,
@@ -429,7 +449,7 @@ fun CalculatorScreen(
                                     text = viewModel.formatValue(usdToVes),
                                     style = MaterialTheme.typography.titleMedium.copy(
                                         fontWeight = FontWeight.Black,
-                                        color = DarkAccent
+                                        color = if (isUsdtSelected) DarkAccent else textColor
                                     ),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -439,7 +459,7 @@ fun CalculatorScreen(
                                     text = "BS",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.Normal,
-                                        color = DarkAccent.copy(alpha = 0.5f)
+                                        color = (if (isUsdtSelected) DarkAccent else textColor).copy(alpha = 0.5f)
                                     )
                                 )
                             }
@@ -531,7 +551,7 @@ fun CalculatorScreen(
                         .padding(horizontal = 16.dp, vertical = 6.dp)
                         .weight(1f), // Expanded display card to fill available height cleanly
                     shape = RoundedCornerShape(28.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
+                    colors = CardDefaults.cardColors(containerColor = surfaceColor),
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     border = BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.08f))
                 ) {
@@ -545,7 +565,7 @@ fun CalculatorScreen(
                         Text(
                             text = "Toque un monto para ver en Bs. Mantenga presionado para cambiar divisa.",
                             style = MaterialTheme.typography.labelSmall.copy(
-                                color = DarkAccent.copy(alpha = 0.35f),
+                                color = textColor.copy(alpha = 0.35f),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium
                             ),
@@ -560,7 +580,7 @@ fun CalculatorScreen(
                                 .heightIn(min = 68.dp)
                                 .weight(1f)
                                 .padding(vertical = 12.dp)
-                                .background(IceBlueBg.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+                                .background(bgColor.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
                                 .padding(12.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -568,7 +588,7 @@ fun CalculatorScreen(
                                 Text(
                                     text = "0.00",
                                     style = MaterialTheme.typography.titleMedium.copy(
-                                        color = DarkAccent.copy(alpha = 0.3f),
+                                        color = textColor.copy(alpha = 0.3f),
                                         fontWeight = FontWeight.Medium
                                     )
                                 )
@@ -750,7 +770,7 @@ fun CalculatorScreen(
                             Text(
                                 text = "TOTAL CONVERTIDO",
                                 style = MaterialTheme.typography.labelSmall.copy(
-                                    color = DarkAccent.copy(alpha = 0.4f),
+                                    color = textColor.copy(alpha = 0.4f),
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 10.sp,
                                     letterSpacing = 1.sp
@@ -768,7 +788,7 @@ fun CalculatorScreen(
                                     style = MaterialTheme.typography.headlineLarge.copy(
                                         fontWeight = FontWeight.Black,
                                         fontSize = (42 * fontScale).sp,
-                                        color = DarkAccent,
+                                        color = textColor,
                                         letterSpacing = (-1).sp
                                     ),
                                     overflow = TextOverflow.Ellipsis,
@@ -853,7 +873,7 @@ fun CalculatorScreen(
                     Text(
                         text = "Divisa al escribir:",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = DarkAccent.copy(alpha = 0.5f),
+                            color = textColor.copy(alpha = 0.5f),
                             fontWeight = FontWeight.Bold
                         )
                     )
@@ -871,7 +891,7 @@ fun CalculatorScreen(
                                     CurrencyType.USDT -> UsdtPurpleBg
                                 }
                             } else {
-                                Color.White
+                                surfaceColor
                             }
                             val chipBorderColor = when (curType) {
                                 CurrencyType.USD -> UsdRedBorder
@@ -1014,7 +1034,7 @@ fun CalculatorScreen(
                     Text(
                         text = "Vía Hamburger Menú arriba accede a Historial y Alertas",
                         style = MaterialTheme.typography.labelSmall.copy(
-                            color = DarkAccent.copy(alpha = 0.4f),
+                            color = textColor.copy(alpha = 0.4f),
                             fontWeight = FontWeight.Medium,
                             fontSize = 10.sp
                         )
@@ -1023,7 +1043,7 @@ fun CalculatorScreen(
                 Text(
                     text = "V. 2.4.0",
                     style = MaterialTheme.typography.labelSmall.copy(
-                        color = DarkAccent.copy(alpha = 0.4f),
+                        color = textColor.copy(alpha = 0.4f),
                         fontWeight = FontWeight.Bold,
                         fontSize = 11.sp
                     )
@@ -1042,7 +1062,7 @@ fun CalculatorScreen(
                     .fillMaxWidth()
                     .fillMaxHeight(0.85f),
                 shape = RoundedCornerShape(24.dp),
-                color = Color.White,
+                color = surfaceColor,
                 border = BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.15f))
             ) {
                 Column(
@@ -1067,7 +1087,7 @@ fun CalculatorScreen(
                             Icon(
                                 imageVector = Icons.Default.Close,
                                 contentDescription = "Cerrar",
-                                tint = DarkAccent.copy(alpha = 0.5f)
+                                tint = textColor.copy(alpha = 0.5f)
                             )
                         }
                     }
@@ -1080,6 +1100,42 @@ fun CalculatorScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
+                        // FUNCTIONALITY BLOCK 0: DARK / LIGHT THEME
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = bgColor.copy(alpha = 0.6f)),
+                            border = BorderStroke(1.dp, PrimaryBlue.copy(alpha = 0.1f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column {
+                                    Text(
+                                        text = "Modo Oscuro",
+                                        style = MaterialTheme.typography.titleSmall.copy(
+                                            fontWeight = FontWeight.Bold,
+                                            color = textColor
+                                        )
+                                    )
+                                    Text(
+                                        text = if (isDarkTheme) "Tema oscuro activado" else "Tema claro activado",
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = textColor.copy(alpha = 0.6f)
+                                        )
+                                    )
+                                }
+                                Switch(
+                                    checked = isDarkTheme,
+                                    onCheckedChange = { viewModel.toggleDarkTheme(it) },
+                                    modifier = Modifier.testTag("dark_theme_switch")
+                                )
+                            }
+                        }
+
                         // FUNCTIONALITY BLOCK 1: OFFLINE MODE
                         Card(
                             modifier = Modifier.fillMaxWidth(),
