@@ -51,6 +51,30 @@ class CalculatorViewModel(application: Application, private val repository: Curr
     private val _isDarkTheme = MutableStateFlow(false)
     val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
 
+    // Scientific calculator mode & angle unit (DEG = true, RAD = false)
+    private val _isScientificMode = MutableStateFlow(false)
+    val isScientificMode: StateFlow<Boolean> = _isScientificMode.asStateFlow()
+
+    private val _isDegreeMode = MutableStateFlow(true)
+    val isDegreeMode: StateFlow<Boolean> = _isDegreeMode.asStateFlow()
+
+    // True when the active expression uses scientific functions, powers, or constants
+    private val _isScientificExpression = MutableStateFlow(false)
+    val isScientificExpression: StateFlow<Boolean> = _isScientificExpression.asStateFlow()
+
+    // Raw mathematical result for scientific expressions (Double.NaN represents math error)
+    private val _scientificResult = MutableStateFlow(0.0)
+    val scientificResult: StateFlow<Double> = _scientificResult.asStateFlow()
+
+    fun toggleScientificMode(enabled: Boolean = !_isScientificMode.value) {
+        _isScientificMode.value = enabled
+    }
+
+    fun toggleAngleMode() {
+        _isDegreeMode.value = !_isDegreeMode.value
+        recalculateInstantResult()
+    }
+
     fun toggleDarkTheme(enabled: Boolean = !_isDarkTheme.value) {
         _isDarkTheme.value = enabled
     }
@@ -220,8 +244,8 @@ class CalculatorViewModel(application: Application, private val repository: Curr
 
         if (currentList.isEmpty() || currentList.last() is CalcToken.OperatorToken) {
             val lastOp = (currentList.lastOrNull() as? CalcToken.OperatorToken)?.operator
-            if (lastOp == ")") {
-                // If the user starts typing a digit immediately after a closed parenthesis, append custom operator first
+            if (lastOp == ")" || lastOp in ScientificExpressionEvaluator.SCIENTIFIC_CONSTANTS) {
+                // If the user starts typing a digit immediately after ')' or a constant (π, e), append × first
                 currentList.add(
                     CalcToken.OperatorToken(
                         id = UUID.randomUUID().toString(),
@@ -253,20 +277,42 @@ class CalculatorViewModel(application: Application, private val repository: Curr
 
     fun onOperatorClicked(op: String) {
         val currentList = _activeTokens.value.toMutableList()
-        if (currentList.isEmpty()) return
+        if (currentList.isEmpty()) {
+            // Allow leading unary minus for negative numbers/expressions
+            if (op == "-") {
+                currentList.add(
+                    CalcToken.OperatorToken(
+                        id = UUID.randomUUID().toString(),
+                        operator = "-"
+                    )
+                )
+                _activeTokens.value = currentList
+                recalculateInstantResult()
+                clearInteractivePopups()
+            }
+            return
+        }
 
         if (currentList.last() is CalcToken.OperatorToken) {
             val lastOp = (currentList.last() as CalcToken.OperatorToken).operator
-            if (lastOp == "(" || lastOp == ")") {
-                // Append instead of replace since parenthesis is a structural block
+            if (lastOp == "(" && op == "-") {
+                // Allow negative values right after opening parenthesis, e.g. sin(-30) or (-5)
                 currentList.add(
                     CalcToken.OperatorToken(
                         id = UUID.randomUUID().toString(),
                         operator = op
                     )
                 )
-            } else {
-                // Replace existing basic operator with new one
+            } else if (lastOp == ")" || lastOp in ScientificExpressionEvaluator.SCIENTIFIC_CONSTANTS) {
+                // Append after closing parenthesis or scientific constant (π, e)
+                currentList.add(
+                    CalcToken.OperatorToken(
+                        id = UUID.randomUUID().toString(),
+                        operator = op
+                    )
+                )
+            } else if (lastOp != "(") {
+                // Replace existing basic/power operator with new one
                 currentList[currentList.size - 1] = CalcToken.OperatorToken(
                     id = UUID.randomUUID().toString(),
                     operator = op
@@ -284,6 +330,68 @@ class CalculatorViewModel(application: Application, private val repository: Curr
                 )
             }
         }
+        _activeTokens.value = currentList
+        recalculateInstantResult()
+        clearInteractivePopups()
+    }
+
+    fun onScientificFunctionClicked(func: String) {
+        val currentList = _activeTokens.value.toMutableList()
+        currentList.add(
+            CalcToken.OperatorToken(
+                id = UUID.randomUUID().toString(),
+                operator = func
+            )
+        )
+        currentList.add(
+            CalcToken.OperatorToken(
+                id = UUID.randomUUID().toString(),
+                operator = "("
+            )
+        )
+        _activeTokens.value = currentList
+        recalculateInstantResult()
+        clearInteractivePopups()
+    }
+
+    fun onConstantClicked(constant: String) {
+        val currentList = _activeTokens.value.toMutableList()
+        currentList.add(
+            CalcToken.OperatorToken(
+                id = UUID.randomUUID().toString(),
+                operator = constant
+            )
+        )
+        _activeTokens.value = currentList
+        recalculateInstantResult()
+        clearInteractivePopups()
+    }
+
+    fun onPowerClicked() {
+        onOperatorClicked("^")
+    }
+
+    fun onSquareClicked() {
+        val currentList = _activeTokens.value.toMutableList()
+        if (currentList.isEmpty()) return
+        val last = currentList.last()
+        val canSquare = last is CalcToken.NumberToken ||
+            (last is CalcToken.OperatorToken && (last.operator == ")" || last.operator in ScientificExpressionEvaluator.SCIENTIFIC_CONSTANTS))
+        if (!canSquare) return
+
+        currentList.add(
+            CalcToken.OperatorToken(
+                id = UUID.randomUUID().toString(),
+                operator = "^"
+            )
+        )
+        currentList.add(
+            CalcToken.NumberToken(
+                id = UUID.randomUUID().toString(),
+                valueString = "2",
+                currency = defaultInputCurrency.value
+            )
+        )
         _activeTokens.value = currentList
         recalculateInstantResult()
         clearInteractivePopups()
@@ -342,6 +450,13 @@ class CalculatorViewModel(application: Application, private val repository: Curr
             }
         } else {
             currentList.removeAt(lastIndex)
+            // If we just removed '(' that belonged to a scientific function (e.g. "sin", "("), remove the function too
+            if (lastToken is CalcToken.OperatorToken && lastToken.operator == "(" && currentList.isNotEmpty()) {
+                val prev = currentList.last()
+                if (prev is CalcToken.OperatorToken && prev.operator in ScientificExpressionEvaluator.SCIENTIFIC_FUNCTIONS) {
+                    currentList.removeAt(currentList.size - 1)
+                }
+            }
         }
         _activeTokens.value = currentList
         recalculateInstantResult()
@@ -351,6 +466,8 @@ class CalculatorViewModel(application: Application, private val repository: Curr
     fun onClearClicked() {
         _activeTokens.value = emptyList()
         _instantResultVes.value = 0.0
+        _isScientificExpression.value = false
+        _scientificResult.value = 0.0
         clearInteractivePopups()
     }
 
@@ -390,10 +507,39 @@ class CalculatorViewModel(application: Application, private val repository: Curr
         val tokens = _activeTokens.value
         if (tokens.isEmpty()) return
 
-        // Evaluate expression
-        val finalVes = _instantResultVes.value
         val displayExpr = buildDisplayExpression(tokens)
 
+        if (_isScientificExpression.value) {
+            val sciVal = _scientificResult.value
+            if (sciVal.isNaN() || sciVal.isInfinite()) {
+                return
+            }
+            val formattedSci = formatScientificValue(sciVal)
+            viewModelScope.launch {
+                repository.addHistoryItem(
+                    expression = displayExpr,
+                    result = formattedSci
+                )
+            }
+
+            val rawFormatted = String.format(Locale.US, "%.6f", sciVal)
+                .trimEnd('0')
+                .trimEnd('.')
+                .replace(".", ",")
+            _activeTokens.value = listOf(
+                CalcToken.NumberToken(
+                    id = UUID.randomUUID().toString(),
+                    valueString = if (rawFormatted == "-0") "0" else rawFormatted,
+                    currency = defaultInputCurrency.value
+                )
+            )
+            recalculateInstantResult()
+            clearInteractivePopups()
+            return
+        }
+
+        // Evaluate currency expression
+        val finalVes = _instantResultVes.value
         val targetCurr = _targetResultCurrency.value
         val finalResVal = when (targetCurr) {
             CurrencyType.VES -> finalVes
@@ -434,149 +580,79 @@ class CalculatorViewModel(application: Application, private val repository: Curr
         }
     }
 
-    // Recursive Descent Parser for robust Parentheses & implicit multiplication evaluations
-    private class TokenParser(private val tokens: List<Any>) {
-        private var pos = 0
-
-        private fun peek(): Any? = if (pos < tokens.size) tokens[pos] else null
-        private fun consume(): Any? = if (pos < tokens.size) tokens[pos++] else null
-
-        fun parse(): Double {
-            if (tokens.isEmpty()) return 0.0
-            return try {
-                expr()
-            } catch (e: Exception) {
-                0.0
-            }
-        }
-
-        // expr = term (( "+" | "-" ) term)*
-        private fun expr(): Double {
-            var value = term()
-            while (true) {
-                val next = peek()
-                if (next == "+" || next == "-") {
-                    consume()
-                    val op = next
-                    val nextTerm = term()
-                    if (op == "+") {
-                        value += nextTerm
-                    } else {
-                        value -= nextTerm
-                    }
-                } else {
-                    break
-                }
-            }
-            return value
-        }
-
-        // term = factor (( "×" | "÷" ) factor)*
-        private fun term(): Double {
-            var value = factor()
-            while (true) {
-                val next = peek()
-                if (next == "×" || next == "÷") {
-                    consume()
-                    val op = next
-                    val nextFactor = factor()
-                    if (op == "×") {
-                        value *= nextFactor
-                    } else {
-                        if (nextFactor != 0.0) {
-                            value /= nextFactor
-                        } else {
-                            value = 0.0
-                        }
-                    }
-                } else {
-                    break
-                }
-            }
-            return value
-        }
-
-        // factor = NUMBER | "(" expr ")" | "-" factor | "+" factor
-        private fun factor(): Double {
-            val next = peek() ?: return 0.0
-            if (next is Double) {
-                consume()
-                return next
-            }
-            if (next == "(") {
-                consume() // Consume "("
-                val value = expr()
-                if (peek() == ")") {
-                    consume() // Consume ")"
-                }
-                return value
-            }
-            if (next == "-") {
-                consume()
-                return -factor()
-            }
-            if (next == "+") {
-                consume()
-                return factor()
-            }
-            consume() // Safety sink
-            return 0.0
-        }
-    }
-
     // Internal calculation engine
     private fun recalculateInstantResult() {
         val tokens = _activeTokens.value
         if (tokens.isEmpty()) {
             _instantResultVes.value = 0.0
+            _isScientificExpression.value = false
+            _scientificResult.value = 0.0
+            return
+        }
+
+        val hasScientific = tokens.any { token ->
+            token is CalcToken.OperatorToken && ScientificExpressionEvaluator.isScientificToken(token.operator)
+        }
+        _isScientificExpression.value = hasScientific
+
+        if (hasScientific) {
+            // Evaluate scientific expressions using exact numeric values (dimensionless math)
+            val rawTokens = tokens.map { token ->
+                when (token) {
+                    is CalcToken.NumberToken -> token.parsedValue
+                    is CalcToken.OperatorToken -> token.operator
+                }
+            }
+            val result = ScientificExpressionEvaluator.evaluate(rawTokens, _isDegreeMode.value)
+            _scientificResult.value = result
+            _instantResultVes.value = if (result.isNaN() || result.isInfinite()) 0.0 else result
             return
         }
 
         val usdRate = _usdToVes.value
         val eurRate = _eurToVes.value
 
-        // Transform tokens to simplified tokens list, with values resolved to VES and implicit multiplications inserted
-        val simplified = mutableListOf<Any>()
-        for (token in tokens) {
+        // Transform tokens to simplified tokens list, with values resolved to VES
+        val simplified = tokens.map { token ->
             when (token) {
                 is CalcToken.NumberToken -> {
                     val valueExpressed = token.parsedValue
-                    val valueInVes = when (token.currency) {
+                    when (token.currency) {
                         CurrencyType.USD, CurrencyType.USDT -> valueExpressed * usdRate
                         CurrencyType.EUR -> valueExpressed * eurRate
                         CurrencyType.VES -> valueExpressed
                     }
-                    if (simplified.isNotEmpty() && (simplified.last() is Double || simplified.last() == ")")) {
-                        simplified.add("×")
-                    }
-                    simplified.add(valueInVes)
                 }
-                is CalcToken.OperatorToken -> {
-                    if (token.operator == "(" && simplified.isNotEmpty() && (simplified.last() is Double || simplified.last() == ")")) {
-                        simplified.add("×")
-                    }
-                    simplified.add(token.operator)
-                }
+                is CalcToken.OperatorToken -> token.operator
             }
         }
 
-        val parser = TokenParser(simplified)
-        _instantResultVes.value = parser.parse()
+        val evaluated = ScientificExpressionEvaluator.evaluate(simplified, _isDegreeMode.value)
+        _instantResultVes.value = if (evaluated.isNaN() || evaluated.isInfinite()) 0.0 else evaluated
+        _scientificResult.value = _instantResultVes.value
     }
 
     // Builds a user-friendly visual representation of the active calculation formula
     private fun buildDisplayExpression(tokens: List<CalcToken>): String {
-        return tokens.joinToString(" ") { token ->
-            when (token) {
-                is CalcToken.NumberToken -> {
-                    // Cuentas are printed without currency symbol inside calculations display
-                    token.valueString
-                }
-                is CalcToken.OperatorToken -> {
-                    token.operator
+        val sb = StringBuilder()
+        tokens.forEachIndexed { index, token ->
+            val text = when (token) {
+                is CalcToken.NumberToken -> token.valueString
+                is CalcToken.OperatorToken -> token.operator
+            }
+            if (index > 0) {
+                val prev = tokens[index - 1]
+                val attachDirectly =
+                    (prev is CalcToken.OperatorToken && prev.operator in ScientificExpressionEvaluator.SCIENTIFIC_FUNCTIONS && text == "(") ||
+                    (prev is CalcToken.OperatorToken && prev.operator == "(") ||
+                    text == ")"
+                if (!attachDirectly) {
+                    sb.append(" ")
                 }
             }
+            sb.append(text)
         }
+        return sb.toString()
     }
 
     // Custom formatting function to comply exactly with "Quiero que me expreses los decimales con comas, no utilices el punto para expresar decimales"
@@ -593,6 +669,26 @@ class CalculatorViewModel(application: Application, private val repository: Curr
         val finalInt = if (isNegative) "-$formattedAbsInt" else formattedAbsInt
 
         return "$finalInt,$decimalPart"
+    }
+
+    // Formatting for scientific results: up to 6 decimal places without trailing zeros, comma decimal separator
+    fun formatScientificValue(value: Double): String {
+        if (value.isNaN() || value.isInfinite()) return "Error"
+        val absVal = kotlin.math.abs(value)
+        if (absVal != 0.0 && (absVal >= 1e12 || absVal < 1e-6)) {
+            return String.format(Locale.US, "%.4E", value).replace(".", ",")
+        }
+        val fixed = String.format(Locale.US, "%.6f", value)
+        val parts = fixed.split(".")
+        val integerPart = parts.getOrNull(0) ?: "0"
+        val rawDecimal = (parts.getOrNull(1) ?: "").trimEnd('0')
+
+        val isNegative = integerPart.startsWith("-")
+        val absInt = if (isNegative) integerPart.substring(1) else integerPart
+        val formattedAbsInt = absInt.reversed().chunked(3).joinToString(".").reversed()
+        val finalInt = if (isNegative && (absInt != "0" || rawDecimal.isNotEmpty())) "-$formattedAbsInt" else formattedAbsInt
+
+        return if (rawDecimal.isEmpty()) finalInt else "$finalInt,$rawDecimal"
     }
 
     fun getTokenValueInVes(token: CalcToken.NumberToken): Double {

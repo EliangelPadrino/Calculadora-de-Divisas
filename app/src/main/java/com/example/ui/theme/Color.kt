@@ -24,6 +24,7 @@ val VesGreenText = Color(0xFF047857)
 
 // iPhone (iOS) Calculator Keypad palette
 val IosKeypadBg = Color(0xFF121214)
+val IosScientificBg = Color(0xFF242426)
 val IosNumberBg = Color(0xFF333333)
 val IosActionBg = Color(0xFFA5A5A5)
 val IosOperatorBg = Color(0xFFFF9F0A)

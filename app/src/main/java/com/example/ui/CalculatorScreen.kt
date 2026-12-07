@@ -74,6 +74,12 @@ fun CalculatorScreen(
     val surfaceColor = MaterialTheme.colorScheme.surface
     val textColor = MaterialTheme.colorScheme.onSurface
 
+    // Scientific calculator states
+    val isScientificMode by viewModel.isScientificMode.collectAsStateWithLifecycle()
+    val isDegreeMode by viewModel.isDegreeMode.collectAsStateWithLifecycle()
+    val isScientificExpression by viewModel.isScientificExpression.collectAsStateWithLifecycle()
+    val scientificResult by viewModel.scientificResult.collectAsStateWithLifecycle()
+
     // Dialog states
     var showMenuDialog by remember { mutableStateOf(false) }
     var selectedHistoryItem by remember { mutableStateOf<HistoryEntity?>(null) }
@@ -755,12 +761,18 @@ fun CalculatorScreen(
                             }
                         }
 
-                        // Large Calculated Result display with "TOTAL CONVERTIDO" header
+                        // Large Calculated Result display with "TOTAL CONVERTIDO" or "RESULTADO CIENTÍFICO" header
                         val targetCurr = targetResultCurrency
                         val finalResVal = when (targetCurr) {
                             CurrencyType.VES -> instantResultVes
                             CurrencyType.USD, CurrencyType.USDT -> if (usdToVes > 0.0) instantResultVes / usdToVes else 0.0
                             CurrencyType.EUR -> if (eurToVes > 0.0) instantResultVes / eurToVes else 0.0
+                        }
+                        val isSciError = isScientificExpression && (scientificResult.isNaN() || scientificResult.isInfinite())
+                        val displayedResultText = if (isScientificExpression) {
+                            viewModel.formatScientificValue(scientificResult)
+                        } else {
+                            viewModel.formatValue(finalResVal)
                         }
 
                         Column(
@@ -768,7 +780,11 @@ fun CalculatorScreen(
                             horizontalAlignment = Alignment.End
                         ) {
                             Text(
-                                text = "TOTAL CONVERTIDO",
+                                text = if (isScientificExpression) {
+                                    "RESULTADO CIENTÍFICO (${if (isDegreeMode) "DEG" else "RAD"})"
+                                } else {
+                                    "TOTAL CONVERTIDO"
+                                },
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = textColor.copy(alpha = 0.4f),
                                     fontWeight = FontWeight.Bold,
@@ -784,46 +800,49 @@ fun CalculatorScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    text = viewModel.formatValue(finalResVal),
+                                    text = displayedResultText,
                                     style = MaterialTheme.typography.headlineLarge.copy(
                                         fontWeight = FontWeight.Black,
                                         fontSize = (42 * fontScale).sp,
-                                        color = textColor,
+                                        color = if (isSciError) Color(0xFFEF4444) else textColor,
                                         letterSpacing = (-1).sp
                                     ),
                                     overflow = TextOverflow.Ellipsis,
-                                    maxLines = 1
+                                    maxLines = 1,
+                                    modifier = Modifier.testTag("result_display_text")
                                 )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .align(Alignment.Bottom)
-                                        .padding(bottom = 6.dp)
-                                        .background(
-                                            color = when (targetCurr) {
-                                                CurrencyType.USD -> UsdRedBg
-                                                CurrencyType.EUR -> EurBlueBg
-                                                CurrencyType.VES -> VesGreenBg
-                                                CurrencyType.USDT -> UsdtPurpleBg
-                                            },
-                                            shape = RoundedCornerShape(6.dp)
+                                if (!isScientificExpression) {
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.Bottom)
+                                            .padding(bottom = 6.dp)
+                                            .background(
+                                                color = when (targetCurr) {
+                                                    CurrencyType.USD -> UsdRedBg
+                                                    CurrencyType.EUR -> EurBlueBg
+                                                    CurrencyType.VES -> VesGreenBg
+                                                    CurrencyType.USDT -> UsdtPurpleBg
+                                                },
+                                                shape = RoundedCornerShape(6.dp)
+                                            )
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = "${targetCurr.symbol} ${targetCurr.code}",
+                                            style = MaterialTheme.typography.labelMedium.copy(
+                                                fontWeight = FontWeight.Black,
+                                                color = Color.Black,
+                                                fontSize = (13 * fontScale).sp
+                                            )
                                         )
-                                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = "${targetCurr.symbol} ${targetCurr.code}",
-                                        style = MaterialTheme.typography.labelMedium.copy(
-                                            fontWeight = FontWeight.Black,
-                                            color = Color.Black,
-                                            fontSize = (13 * fontScale).sp
-                                        )
-                                    )
+                                    }
                                 }
                             }
 
-                            // Subtitle of equivalence in BS (when viewing in USD/EUR)
+                            // Subtitle of equivalence in BS (when viewing in USD/EUR and not in pure scientific calculation)
                             AnimatedVisibility(
-                                visible = targetCurr != CurrencyType.VES,
+                                visible = !isScientificExpression && targetCurr != CurrencyType.VES,
                                 enter = fadeIn() + expandVertically(),
                                 exit = fadeOut() + shrinkVertically()
                             ) {
@@ -946,7 +965,7 @@ fun CalculatorScreen(
                     }
                 }
 
-                // (2) Keypad Layout (iPhone / iOS Calculator Aesthetic)
+                // (2) Keypad Layout (iPhone / iOS Calculator Aesthetic + Scientific Panel)
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -959,6 +978,100 @@ fun CalculatorScreen(
                             .fillMaxWidth()
                             .padding(horizontal = 12.dp, vertical = 10.dp)
                     ) {
+                        // Scientific mode toggle bar & DEG/RAD switcher
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Surface(
+                                onClick = { viewModel.toggleScientificMode() },
+                                color = if (isScientificMode) IosOperatorBg else IosScientificBg,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("scientific_mode_toggle")
+                            ) {
+                                Text(
+                                    text = if (isScientificMode) "ƒ(x) Científica • ON" else "ƒ(x) Científica",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = (12 * fontScale).sp
+                                    ),
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                )
+                            }
+
+                            AnimatedVisibility(
+                                visible = isScientificMode,
+                                enter = fadeIn(),
+                                exit = fadeOut()
+                            ) {
+                                Surface(
+                                    onClick = { viewModel.toggleAngleMode() },
+                                    color = IosScientificBg,
+                                    border = BorderStroke(1.dp, IosOperatorBg.copy(alpha = 0.6f)),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.testTag("angle_mode_toggle")
+                                ) {
+                                    Text(
+                                        text = if (isDegreeMode) "DEG" else "RAD",
+                                        color = IosOperatorBg,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontWeight = FontWeight.ExtraBold,
+                                            fontSize = (12 * fontScale).sp
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        // Collapsible Scientific Functions Panel (2 compact rows of 5 keys)
+                        AnimatedVisibility(
+                            visible = isScientificMode,
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            val scientificRows = listOf(
+                                listOf("sin", "cos", "tan", "ln", "log"),
+                                listOf("√", "xʸ", "x²", "π", "e")
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 4.dp)
+                            ) {
+                                scientificRows.forEach { sciRow ->
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 3.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        sciRow.forEach { sciKey ->
+                                            ScientificKeypadButton(
+                                                key = sciKey,
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .height(40.dp),
+                                                fontScale = fontScale,
+                                                onClick = {
+                                                    when (sciKey) {
+                                                        "sin", "cos", "tan", "ln", "log", "√" -> viewModel.onScientificFunctionClicked(sciKey)
+                                                        "xʸ" -> viewModel.onPowerClicked()
+                                                        "x²" -> viewModel.onSquareClicked()
+                                                        "π", "e" -> viewModel.onConstantClicked(sciKey)
+                                                    }
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         val unmatchedCount = activeTokens.count { (it as? CalcToken.OperatorToken)?.operator == "(" } -
                                              activeTokens.count { (it as? CalcToken.OperatorToken)?.operator == ")" }
                         val parenthesisKey = if (unmatchedCount > 0) ")" else "("
@@ -970,6 +1083,8 @@ fun CalculatorScreen(
                             listOf("1", "2", "3", "+"),
                             listOf(parenthesisKey, "0", ",", "=")
                         )
+
+                        val standardButtonHeight = if (isScientificMode) 50.dp else 58.dp
 
                         keyRows.forEach { rowKeys ->
                             Row(
@@ -984,7 +1099,7 @@ fun CalculatorScreen(
                                         key = key,
                                         modifier = Modifier
                                             .weight(flex)
-                                            .height(58.dp),
+                                            .height(standardButtonHeight),
                                         fontScale = fontScale,
                                         onClick = {
                                             when (key) {
@@ -1603,6 +1718,37 @@ fun CalculatorScreen(
             shape = RoundedCornerShape(20.dp),
             containerColor = Color.White
         )
+    }
+}
+
+@Composable
+fun ScientificKeypadButton(
+    key: String,
+    modifier: Modifier = Modifier,
+    fontScale: Float = 1.0f,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier.testTag("sci_keypad_$key"),
+        color = IosScientificBg,
+        shape = RoundedCornerShape(14.dp),
+        shadowElevation = 0.dp
+    ) {
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = key,
+                color = Color.White,
+                style = MaterialTheme.typography.labelLarge.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = (15 * fontScale).coerceAtMost(20f).sp
+                ),
+                maxLines = 1
+            )
+        }
     }
 }
 
