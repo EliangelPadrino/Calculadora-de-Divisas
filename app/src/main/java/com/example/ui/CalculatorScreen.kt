@@ -9,6 +9,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -558,7 +559,7 @@ fun CalculatorScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(20.dp),
+                            .padding(horizontal = 20.dp, vertical = 14.dp),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         // Floating instruction/hint
@@ -573,14 +574,118 @@ fun CalculatorScreen(
                             textAlign = TextAlign.Center
                         )
 
+                        // Inline Calculation History above the active calculations ("cuentas")
+                        val historyListState = rememberLazyListState()
+                        LaunchedEffect(historyList.size) {
+                            if (historyList.isNotEmpty()) {
+                                historyListState.animateScrollToItem(0)
+                            }
+                        }
+
+                        AnimatedVisibility(
+                            visible = historyList.isNotEmpty(),
+                            enter = expandVertically() + fadeIn(),
+                            exit = shrinkVertically() + fadeOut()
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp)
+                                    .testTag("inline_history_container")
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 2.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "HISTORIAL",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = textColor.copy(alpha = 0.4f),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 9.sp,
+                                            letterSpacing = 0.8.sp
+                                        )
+                                    )
+                                    Text(
+                                        text = "Limpiar",
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = UsdRedText.copy(alpha = 0.8f),
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.sp
+                                        ),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .combinedClickable(onClick = { viewModel.clearHistory() })
+                                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                                            .testTag("inline_history_clear")
+                                    )
+                                }
+
+                                LazyColumn(
+                                    state = historyListState,
+                                    reverseLayout = true,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(max = 84.dp),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    items(historyList, key = { it.id }) { item ->
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .combinedClickable(
+                                                    onClick = { selectedHistoryItem = item },
+                                                    onLongClick = { viewModel.reuseHistoryResult(item) }
+                                                )
+                                                .padding(horizontal = 6.dp, vertical = 3.dp)
+                                                .testTag("inline_history_item_${item.id}"),
+                                            horizontalArrangement = Arrangement.End,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "${item.expression} = ",
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    color = textColor.copy(alpha = 0.5f),
+                                                    fontSize = (12 * fontScale).sp,
+                                                    fontWeight = FontWeight.Normal
+                                                ),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            Text(
+                                                text = item.result,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    color = PrimaryBlue,
+                                                    fontSize = (13 * fontScale).sp,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Divider(
+                                    modifier = Modifier.padding(top = 4.dp),
+                                    color = PrimaryBlue.copy(alpha = 0.1f)
+                                )
+                            }
+                        }
+
                         // Active Expression Display (Wrappable FlowRow)
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 68.dp)
+                                .heightIn(min = 58.dp)
                                 .weight(1f)
-                                .padding(vertical = 12.dp)
+                                .padding(vertical = 8.dp)
                                 .background(bgColor.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+                                .verticalScroll(rememberScrollState())
                                 .padding(12.dp),
                             contentAlignment = Alignment.CenterStart
                         ) {
@@ -1586,8 +1691,24 @@ fun CalculatorScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { selectedHistoryItem = null }) {
-                    Text(text = "Cerrar", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(
+                        onClick = {
+                            viewModel.reuseHistoryResult(item)
+                            selectedHistoryItem = null
+                        }
+                    ) {
+                        Text(
+                            text = "Usar",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = PrimaryBlue,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                    TextButton(onClick = { selectedHistoryItem = null }) {
+                        Text(text = "Cerrar", style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold))
+                    }
                 }
             },
             dismissButton = {
