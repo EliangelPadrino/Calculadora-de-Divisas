@@ -434,6 +434,27 @@ class CalculatorViewModel(application: Application, private val repository: Curr
         }
     }
 
+    fun reuseHistoryResult(item: HistoryEntity) {
+        val parts = item.result.trim().split(" ")
+        if (parts.isEmpty()) return
+        val rawNumber = parts[0].replace(".", "")
+        val symbol = parts.getOrNull(1)
+        val currency = CurrencyType.values().firstOrNull { it.symbol == symbol || it.code == symbol }
+            ?: defaultInputCurrency.value
+
+        if (rawNumber.replace(",", ".").toDoubleOrNull() != null) {
+            _activeTokens.value = listOf(
+                CalcToken.NumberToken(
+                    id = UUID.randomUUID().toString(),
+                    valueString = rawNumber,
+                    currency = currency
+                )
+            )
+            recalculateInstantResult()
+            clearInteractivePopups()
+        }
+    }
+
     // Recursive Descent Parser for robust Parentheses & implicit multiplication evaluations
     private class TokenParser(private val tokens: List<Any>) {
         private var pos = 0
